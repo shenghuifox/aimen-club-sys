@@ -50,7 +50,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
     <form onSubmit={e=>submit(onTeacher,e)}>
      <label>帳號<input name="username" required autoComplete="username" autoCapitalize="none" placeholder="請輸入學校帳號"/></label>
      <label>密碼<input name="password" type="password" required autoComplete="current-password" placeholder="請輸入密碼"/></label>
-     <label>首次啟用碼 <small>首次登入或重設後填寫</small><input name="teacher_code" autoComplete="off" autoCapitalize="none"/></label>
+     <details className="install-help"><summary>第一次登入或重設密碼？</summary><label>首次啟用碼<input name="teacher_code" autoComplete="off" autoCapitalize="none" placeholder="學校配發的專屬啟用碼"/></label></details>
      <button className="btn primary full" disabled={!configured||busy}>{busy?'登入中…':'老師登入'}<ArrowUpRight size={18}/></button>
     </form>
     {configured&&<div className="form-actions">
@@ -61,6 +61,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
    </>:<>
     {classes?.error&&<p role="status">暫時無法載入班級，請重新整理頁面。</p>}
     {classes?.value?.length===0&&<p role="status">目前學期尚未有可登入的學生名冊。</p>}
+    <p className="note">選擇班級與座號，再輸入你的 OpenID 數字及姓名末字。第一次登入需使用學校配發的登入碼。</p>
     <form onSubmit={e=>submit(values=>onStudent({...values,card:(known||values.code||'').trim().toLowerCase()}),e)}>
      <label>班級<select name="class_name" required disabled={!classes?.value?.length}>
       <option value="">請選擇班級</option>{classes?.value?.map(v=><option key={v}>{v}</option>)}

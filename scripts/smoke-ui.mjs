@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {readFileSync} from 'node:fs';
+const candidateVersion=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 
 const url=process.argv[2];
 const {chromium}=await import(pathToFileURL(process.env.AIMEN_PLAYWRIGHT).href);
@@ -15,6 +17,7 @@ const roles=[
 ];
 const is=(name)=>({name,exact:true});
 async function visit(page,label){
+ if(await page.locator('.focus-workspace').count()&&!await page.locator('.sidebar.open').count())await page.getByRole('button',is('展開選單')).click();
  await page.locator('.sidebar nav').getByRole('button',is(label)).click();
  await page.getByRole('heading',{...is(label==='入口首頁'?'課後活動首頁':label),level:1}).waitFor();
 }
@@ -51,7 +54,7 @@ try{
   await page.clock.setFixedTime(new Date('2026-11-21T12:00:00+08:00'));
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',is('社團行事曆')).waitFor();
-  await page.getByText(/課後活動 · 1\.0\.0/).waitFor();
+  await page.getByText('隘門國小課後活動 · '+candidateVersion,{exact:true}).waitFor();
   if(/github\.io/.test(url)){
    await page.getByRole('button',is('列印週課表')).waitFor();
    await page.waitForFunction(()=>!document.querySelector('.public-week-tools .print-control')?.disabled);
@@ -76,7 +79,7 @@ try{
    const lessonOptions=await lesson.locator('option').all();
    assert.ok(lessonOptions.length>1);
    await lesson.selectOption({index:1});
-   await page.getByText('當節課程摘要',{exact:true}).waitFor();
+   try{await page.getByRole('textbox',is('當節課程摘要')).waitFor();}catch(error){console.log('Attendance diagnostic',role,'selected=',await lesson.inputValue().catch(()=>''),'errors=',errors,'text=',(await page.locator('body').innerText()).slice(0,3000));throw error;}
    await visit(page,'請假與覆核');
    await page.getByRole('button',is('新增請假')).click();
    await closeForm(page);
@@ -112,6 +115,9 @@ try{
   }
 
   if(role==='學生 stu'){
+   await visit(page,'入口首頁');
+   await page.getByRole('heading',is('我的今日課程')).waitFor();
+   await page.getByRole('heading',is('我的報名結果')).waitFor();
    await visit(page,'社團與報名');
    await page.getByRole('button',is('申請報名')).first().waitFor();
    await visit(page,'個人課表');
@@ -120,5 +126,21 @@ try{
   assert.deepEqual(errors,[],role);
   console.log('PASS',role,expected.length+' modules',url);
   await context.close();
+ }
+ // Tablet and phone focused workspaces must expose main tasks without opening a drawer.
+ for(const [role,viewport,quick,heading] of [
+  ['社團老師 clubtr',{width:768,height:1024},'點名','授課與點名'],
+  ['學生 stu',{width:390,height:844},'課表','個人課表'],
+ ]){
+  const context=await browser.newContext({viewport,hasTouch:true,isMobile:true});
+  const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-11-21T12:00:00+08:00'));
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(url,{waitUntil:'domcontentloaded'});await page.getByText('角色體驗（假資料）',{exact:true}).click();await page.getByRole('button',is(role)).click();
+  const quickNav=page.getByRole('navigation',{name:'快速操作'});await quickNav.getByRole('button',is(quick)).click();
+  await page.getByRole('heading',{name:heading,level:1}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'page overflow');
+  if(role==='學生 stu')await page.locator('.touch-agenda').waitFor();
+  else{const lesson=page.getByRole('combobox',is('選擇課程'));await lesson.selectOption({index:1});await page.getByRole('textbox',is('當節課程摘要')).waitFor();await page.getByRole('button',is('其餘皆出席')).waitFor();}
+  assert.deepEqual(errors,[],role);console.log('PASS touch',role,viewport);await context.close();
  }
 }finally{await browser.close();}

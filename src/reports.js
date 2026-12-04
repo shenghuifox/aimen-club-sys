@@ -80,7 +80,7 @@ export function reportHtml(snapshot,kind,id='預覽',demo=false){
  const width=landscape?277:190,maxHeight=landscape?188:275;
  return `<!doctype html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${title} ${e(id)}</title>
  <style>
- *{box-sizing:border-box}body{font-family:"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;margin:0;color:#111;font-size:10px}
+ *{box-sizing:border-box}body{font-family:"全字庫正楷體","TW-Kai","標楷體",serif;margin:0;color:#111;font-size:10px}
  .paper{width:${width}mm;margin:0 auto;display:flow-root}
  h1{text-align:center;font-size:17px;margin:0 0 8px}p{margin:0 0 6px;overflow-wrap:anywhere}
  table{border-collapse:collapse;width:100%;table-layout:fixed;margin:6px 0}

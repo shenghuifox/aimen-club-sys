@@ -89,7 +89,7 @@ function worksheet(snapshot,demo,last) {
 }
 
 function styles() {
- const font=(size,bold='')=>'<font>'+bold+'<sz val="'+size+'"/><name val="Microsoft JhengHei"/></font>';
+ const font=(size,bold='')=>'<font>'+bold+'<sz val="'+size+'"/><name val="全字庫正楷體"/></font>';
  const sides=['left','right','top','bottom'].map(side=>'<'+side+' style="thin"><color rgb="FF555555"/></'+side+'>').join('');
  const xf=(fontId,borderId,horizontal,numFmtId=0,fillId=0)=>'<xf xfId="0" fontId="'+fontId+'" borderId="'+borderId+
   '" fillId="'+fillId+'" numFmtId="'+numFmtId+'" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="'+horizontal+
