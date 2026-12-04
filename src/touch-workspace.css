@@ -1,0 +1,36 @@
+/* Role-first workspace: students and instructors get the same simple flow on desktop and tablet. */
+:root{font-family:'Noto Sans TC',system-ui,'PingFang TC','Microsoft JhengHei',sans-serif}
+.focus-workspace .workspace{max-width:100%;width:100%;margin-left:0}
+.focus-workspace .sidebar{transform:translateX(-100%);transition:transform .2s;width:min(290px,85vw);padding:20px 16px 0}
+.focus-workspace .sidebar.open{transform:none}
+.focus-workspace .scrim{display:block;position:fixed;inset:0;background:#102d2855;z-index:35}
+.focus-workspace .mobile-menu{display:inline-flex;margin-right:8px}
+.focus-workspace main{max-width:1080px;padding-bottom:108px}
+.focus-workspace .topbar{position:sticky;top:0;z-index:15;height:auto;min-height:64px;padding-block:9px}
+.focus-workspace .topbar-right{gap:8px}.focus-workspace .page-heading{margin-bottom:18px}
+.focus-workspace .page-heading .eyebrow{display:none}
+.focus-workspace .page-heading h1{font-size:clamp(22px,3vw,28px)}
+.touch-bottom{position:fixed;inset:auto 0 0;z-index:30;background:#fff;border-top:1px solid var(--border);display:flex;justify-content:center;gap:4px;padding:8px 12px max(8px,env(safe-area-inset-bottom));box-shadow:0 -4px 18px #15362e0b}
+.touch-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;max-width:180px;min-width:0;gap:4px;border:0;background:transparent;color:#536c61;border-radius:9px;min-height:54px;font-size:13px;font-weight:600}
+.touch-bottom button.active{background:#e6f1eb;color:#1f5f57}
+.touch-welcome{background:#e5eee7;border:1px solid #d5e6dc;border-radius:16px;padding:24px;margin-bottom:18px;color:#21483d}
+.touch-welcome span{font-size:14px;font-weight:600}.touch-welcome h2{font-size:26px;margin:9px 0 5px}.touch-welcome p{margin:0;font-size:15px;line-height:1.6}
+.touch-lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.touch-lesson{border:1px solid #d9e7df;background:#fafcfb;text-align:left;border-radius:12px;padding:16px;display:grid;gap:9px;color:#24473b;font:inherit;min-width:0;min-height:132px}
+.touch-lesson strong{font-size:19px;overflow-wrap:anywhere}.lesson-time,.lesson-place,.lesson-action{display:flex;gap:7px;align-items:center;font-size:14px;color:#4b6658}.lesson-action{border-top:1px solid #dce8e0;padding-top:10px;font-weight:700;justify-content:space-between;color:#1f5f57}
+.touch-empty{color:#52685e;margin:4px 0;padding:16px 0;line-height:1.6}
+.touch-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:0 0 20px}
+.touch-actions button{display:flex;align-items:center;gap:13px;text-align:left;border:1px solid var(--border);background:#fff;border-radius:12px;padding:17px;color:#285a4c;min-height:78px;font-size:16px}
+.touch-actions button span{flex:1;min-width:0}.touch-actions button small{display:block;font-size:13px;color:#536c61;margin-top:5px;line-height:1.45}
+.touch-result{display:flex;justify-content:space-between;gap:8px;padding:14px 0;border-bottom:1px solid var(--border);font-size:16px}
+.touch-week-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.agenda-day{padding:13px 0;border-bottom:1px solid var(--border)}.agenda-day.today h3{color:#1f5f57}.agenda-day h3{font-size:16px;margin:0 0 9px}
+.mark-buttons{display:flex;gap:6px;flex-wrap:wrap}.mark{border:1px solid #c8d9d0;background:#fff;border-radius:9px;padding:10px 13px;min-height:46px;font-size:15px;color:#2c423b;font-weight:600}.mark[aria-pressed=true]{background:#e3eee6;color:#1a5a44;border:2px solid #2c745b}.mark.late[aria-pressed=true]{background:#fff1d1;color:#79500a;border-color:#b1812c}.mark.absent[aria-pressed=true]{background:#fae5e1;color:#96392c;border-color:#b45a4d}.mark-approved{display:inline-flex;align-items:center;gap:6px;color:#3b6d55}
+.attendance-progress{display:flex;gap:9px;flex-wrap:wrap;padding:14px 0;align-items:center}.attendance-progress span{background:#eef5ef;padding:7px 10px;border-radius:8px;font-weight:600}.attendance-progress .unmarked{background:#fff1d6;color:#855813}
+.attendance-panel .attendance-table{font-size:16px}.attendance-panel .attendance-table td{padding:12px 8px}.attendance-panel .attendance-table select{min-height:46px}.attendance-panel .form-actions{position:sticky;bottom:74px;padding:10px;background:#fff;border-top:1px solid var(--border);z-index:5}
+.office-workspace .attendance-panel .form-actions{bottom:0}.focus-workspace .club-art{height:58px}.focus-workspace .club-art svg{width:30px;height:30px}.focus-workspace .club-body p{min-height:0}.focus-workspace .club-body .card-actions .btn{width:100%}
+.mobile-agenda{display:none}.desktop-week{display:block}
+@media(max-width:1024px){.focus-workspace .mobile-agenda{display:block}.focus-workspace .desktop-week{display:none}.office-screen-note{display:block!important}}
+@media(max-width:600px){.focus-workspace .topbar .breadcrumb{font-size:12px}.focus-workspace .topbar-right>.avatar{display:none}.focus-workspace .topbar-right>select{max-width:105px}.focus-workspace .topbar-right .icon-btn{display:none}.touch-welcome{padding:18px}.touch-welcome h2{font-size:23px}.attendance-panel .attendance-table td{padding:10px 4px}.attendance-panel .attendance-table th{white-space:normal;padding:8px 4px}.mark{padding:8px;min-height:44px}.attendance-panel .form-actions{bottom:74px}.touch-bottom button{font-size:12px}.focus-workspace .club-grid{grid-template-columns:1fr}.focus-workspace .panel{padding:16px}.focus-workspace .club-card{padding:0}}
+@media print{.touch-bottom,.attendance-panel .form-actions,.mobile-agenda{display:none!important}.desktop-week{display:block!important}}
+@media(max-width:680px){.login-shell>.login-panel{order:-1;padding-top:28px}.login-shell>.login-story{order:1}.login-story-head .login-jump{display:none!important}.entry-roles button{font-size:17px;min-height:52px}.login-panel label{font-size:16px}}
