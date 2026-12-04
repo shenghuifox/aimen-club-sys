@@ -79,7 +79,7 @@ try{
    const lessonOptions=await lesson.locator('option').all();
    assert.ok(lessonOptions.length>1);
    await lesson.selectOption({index:1});
-   await page.getByLabel('當節課程摘要',{exact:true}).waitFor();
+   try{await page.getByRole('textbox',is('當節課程摘要')).waitFor();}catch(error){console.log('Attendance diagnostic',role,'selected=',await lesson.inputValue().catch(()=>''),'errors=',errors,'text=',(await page.locator('body').innerText()).slice(0,3000));throw error;}
    await visit(page,'請假與覆核');
    await page.getByRole('button',is('新增請假')).click();
    await closeForm(page);
@@ -140,8 +140,7 @@ try{
   await page.getByRole('heading',{name:heading,level:1}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'page overflow');
   if(role==='學生 stu')await page.locator('.touch-agenda').waitFor();
-  else{const lesson=page.getByRole('combobox',is('選擇課程'));await lesson.selectOption({index:1});await page.getByLabel('當節課程摘要',{exact:true}).waitFor();await page.getByRole('button',is('其餘皆出席')).waitFor();}
+  else{const lesson=page.getByRole('combobox',is('選擇課程'));await lesson.selectOption({index:1});await page.getByRole('textbox',is('當節課程摘要')).waitFor();await page.getByRole('button',is('其餘皆出席')).waitFor();}
   assert.deepEqual(errors,[],role);console.log('PASS touch',role,viewport);await context.close();
  }
 }finally{await browser.close();}
-
