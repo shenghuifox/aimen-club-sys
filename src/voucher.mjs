@@ -20,7 +20,15 @@ function header({school=SCHOOL,amount,plan,range,purpose,source='',ref='',waterm
 function rosterForms({school,amount,plan,range,source,ref,watermark,teachers}){
  const title=`${range} ${plan} 鐘點費印領清冊`,rows=header({school,amount,plan,range,purpose:plan+' 授課鐘點費',source,ref,watermark});
  const layout=[1,2,1,1,2,2,3],head=labels(['職別','姓名','授課節數','每節金額','印領金額','簽章','備註'],layout);
- const paged=chunks(teachers,10);return paged.map((list,i)=>({title:plan+' 印領清冊'+(i?' 續'+i:''),rows:[...(i===0?rows:[heading(school),heading(title+'（續頁）'),...(watermark?[row(7,cell(watermark,12,'warning'))]:[])]),heading(i?title+'（續頁）':title),head,...list.map(t=>values(['教師',t.name,t.units,t.rate,t.amount,'',t.note],layout,Math.min(25,Math.max(12,7+Math.ceil(String(t.note).length/16)*4)))),...(i===paged.length-1?[row(9,cell('合計',3,'head'),cell(sum(teachers,'units'),1,'number'),cell('',1),cell(amount,2,'number'),cell('',5)),signOff()]:[row(6,cell('續次頁',12,'note'))])]}));
+ // Split a long list of lesson dates into bounded rows; show payable quantity and amount once only.
+ const body=teachers.flatMap(t=>{
+  const parts=String(t.note||'').split('、');const lines=[];let line='';
+  for(const part of parts){if(line&&line.length+part.length+1>48){lines.push(line);line='';}line+=(line?'、':'')+part;}lines.push(line);
+  return lines.map((note,i)=>values(['教師',t.name,i?'':t.units,i?'':t.rate,i?'':t.amount,'',note],layout,Math.max(12,6+Math.ceil(note.length/11)*5)));
+ });
+ const paged=[[]];let used=0;
+ for(const r of body){const limit=paged.length===1?130:210;if(used+r.h>limit&&paged.at(-1).length){paged.push([]);used=0;}paged.at(-1).push(r);used+=r.h;}
+ return paged.map((list,i)=>({title:plan+' 印領清冊'+(i?' 續'+i:''),rows:[...(i===0?rows:[heading(school),...(watermark?[row(7,cell(watermark,12,'warning'))]:[])]),heading(i?title+'（續頁）':title),head,...list,...(i===paged.length-1?[row(9,cell('合計',3,'head'),cell(sum(teachers,'units'),1,'number'),cell('',1),cell(amount,2,'number'),cell('',5)),signOff()]:[row(6,cell('續次頁',12,'note'))])]}));
 }
 function courseSessions(rows,title,school,watermark){const spans=[1,2,3,4,1,1];return [heading(title),labels(['職稱','姓名','日期／時間','課程名稱','簽到','備註'],spans),...rows.map(r=>values(['教師',r.name,r.time,r.title,'',r.note||''],spans,10))];}
 export function clubForms(s,{demo=false,status='FINAL'}={}){

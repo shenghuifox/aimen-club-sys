@@ -6,3 +6,12 @@ const course={batch:{action:'FINAL'},record:{header:['隘門國小','印領清�
 const valid=forms=>{for(const f of forms)for(const r of f.rows)assert.equal(r.cells.reduce((n,c)=>n+c.span,0),12,f.title);assert.deepEqual(Array.from(formWorkbook(forms).slice(0,4)),[80,75,3,4]);};
 test('社團單一憑證：動支、個人領款、支出明細、課程表；甲方資料皆跳脫',()=>{const forms=clubForms(snapshot,{demo:true});valid(forms);const html=reportDocument(forms);for(const word of ['申請單暨黏貼憑證用紙','身份證字號','鐘點費支出明細表','課程表','試用資料','@page{size:A4 portrait','AimenKai'])assert.ok(html.includes(word));assert.ok(!html.includes('<script>假的</script>'));assert.ok(html.includes('&lt;script&gt;假的&lt;/script&gt;'));});
 test('課後班使用整批印領清冊；課務分經費與日薪，代扣不虛構',()=>{const after=clubForms({...snapshot,club:{...snapshot.club,kind:'課後班'}});valid(after);const ah=reportDocument(after);assert.match(ah,/鐘點費印領清冊/);assert.doesNotMatch(ah,/身份證字號/);const forms=courseForms(course,{term:'115test'});valid(forms);const html=reportDocument(forms);for(const word of ['薪津支出明細表','勞保費自付','健保費自付','實領金額','1,613','測試資料','鐘點費印領清冊','代課明細'])assert.ok(html.includes(word),word);assert.ok(forms.some(f=>f.title.includes('日薪')));assert.match(reportDocument(courseForms({...course,batch:{action:'VOID'}})),/已作廢/);});
+
+test('大量鐘點日期分頁不重複核銷金額，且每頁列高預留 A4 空間',()=>{
+ const teachers=Array.from({length:20},(_,i)=>({teacher_id:'t'+i,name:'教師'+i,units:30,rate:400,amount:12000}));
+ const rows=teachers.flatMap(t=>Array.from({length:30},(_,i)=>({teacher_id:t.teacher_id,rate:400,units:1,starts_at:new Date(Date.UTC(2026,11,i+1,7)).toISOString(),ends_at:new Date(Date.UTC(2026,11,i+1,8)).toISOString()})));
+ const fs=clubForms({...snapshot,club:{...snapshot.club,kind:'課後班'},teachers,rows,total:240000,units:600});valid(fs);
+ assert.ok(fs.length>1);assert.ok(fs.every(f=>f.rows.reduce((a,r)=>a+r.h,0)<=250));
+ const amounts=fs.flatMap(f=>f.rows).filter(r=>r.cells[0]?.v==='教師').map(r=>r.cells[4]?.v).filter(x=>typeof x==='number');
+ assert.equal(amounts.length,20);assert.equal(amounts.reduce((a,b)=>a+b,0),240000);
+});
