@@ -86,6 +86,21 @@ try{
   }
 
   if(role==='行政管理 admin'){
+   await visit(page,'社團與報名');
+   const table=page.getByRole('table',is('社團管理列表'));
+   assert.deepEqual(await table.getByRole('columnheader').allTextContents(),['性質','工作計畫','社團名稱','授課教師','上課地點','社團名額','開放報名狀態','修改社團細項']);
+   assert.ok(await table.getByRole('button',is('修改社團')).count()>0);
+   await page.getByRole('button',is('新增社團')).click();
+   const clubForm=page.getByRole('dialog',is('新增社團'));
+   await clubForm.waitFor();
+   assert.equal(await clubForm.getByLabel('計畫名稱',{exact:true}).inputValue(),'應付代收款');
+   assert.equal(await clubForm.getByLabel('計畫名稱',{exact:true}).getAttribute('readonly'),'');
+   assert.equal(await clubForm.getByLabel('工作計畫',{exact:true}).getAttribute('placeholder'),'如：500169-活化教學 或 捐款(課後班)');
+   assert.equal(await clubForm.getByLabel('母計畫名稱',{exact:true}).getAttribute('placeholder'),'如：活化教學');
+   await closeForm(page);
+   await table.getByRole('button',is('修改社團')).first().click();
+   assert.equal(await page.getByRole('dialog',is('修改社團')).getByLabel('計畫名稱',{exact:true}).inputValue(),'應付代收款');
+   await closeForm(page);
    await visit(page,'學生管理');
    await page.getByRole('button',is('批次匯入學生')).click();
    await page.getByRole('dialog').waitFor();
