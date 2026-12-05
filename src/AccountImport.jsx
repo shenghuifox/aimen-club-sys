@@ -5,6 +5,7 @@ import {ACCOUNT_HEADERS,STAFF_HEADERS,STUDENT_HEADERS,parseAccountImport,parseSt
 import {studentResolver} from '../supabase/functions/club-account-admin/student-access.js';
 import {ROLE_NAMES} from './domain.js';
 import {downloadCsv} from './reports.js';
+import {readWorkbookRows,rowsToTsv} from './tabular.mjs';
 
 const labels={created:'已完成',failed:'未完成',unknown:'待確認',skipped:'已略過'};
 const roles={students:{title:'批次匯入學生名冊',headers:STUDENT_HEADERS,example:['三甲','01','王小明','00123456'],parse:parseStudentImport,
@@ -52,10 +53,10 @@ export default function AccountImport({type,term,busy,demo,snapshot,close,save})
   const file=event.target.files[0];
   if(!file)return;
   changeInput('');
-  if(file.size>256000){setError('檔案過大，請拆分後匯入。');return;}
+  if(file.size>(/\.xlsx$/i.test(file.name)?5*1024*1024:256000)){setError('檔案過大，請拆分後匯入。');return;}
   setReading(true);
-  try{changeInput(await file.text());}
-  catch{setError('無法讀取檔案，請另存成 UTF-8 CSV 後重試。');}
+  try{changeInput(/\.xlsx$/i.test(file.name)?rowsToTsv(await readWorkbookRows(await file.arrayBuffer())):await file.text());}
+  catch(error){setError(error.message||'無法讀取檔案，請另存成 UTF-8 CSV 後重試。');}
   finally{setReading(false);}
  }
  function showPreview(){
@@ -88,7 +89,7 @@ export default function AccountImport({type,term,busy,demo,snapshot,close,save})
     <p className="note">目前學期為 {term?.name||'未選擇'}。{note}</p>
     <div className="toolbar">
      <button type="button" className="btn" disabled={busy} onClick={()=>downloadCsv(title+'範本',example?[headers,example]:[headers])}><Download size={16}/>下載 CSV 範本</button>
-     <label>上傳 UTF-8 CSV<input type="file" accept=".csv,text/csv" disabled={busy||reading} onChange={readFile}/></label>
+     <label>上傳 Excel／CSV<input type="file" accept=".xlsx,.csv,.tsv,text/csv" disabled={busy||reading} onChange={readFile}/></label>
     </div>
     <label>或貼上含標題的 CSV／試算表資料<textarea rows="6" value={input} disabled={busy||reading} onChange={e=>changeInput(e.target.value)}/></label>
     {example&&<p className="note">送出前請刪除範本的示例列。</p>}

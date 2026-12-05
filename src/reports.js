@@ -1,5 +1,6 @@
 import {escapeHtml as e,money,timeText,dateKey,csvString,weekDays} from './domain.js';
 import {buildPayrollWorkbook,payrollDetails} from './payroll.js';
+import {clubForms,openFormPreview,formWorkbook,downloadBlob} from './voucher.mjs';
 
 function downloadFile(name,contents,type) {
  const url=URL.createObjectURL(new Blob([contents],{type}));
@@ -18,6 +19,9 @@ export function downloadPayroll(snapshot,demo) {
  downloadFile(name,buildPayrollWorkbook(snapshot,demo),
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
+const voucherName=(snapshot,demo)=>(demo?'試用_':'')+snapshot.start_date+'_'+snapshot.club.name.replace(/[\\/:*?"<>|]/g,'_')+(snapshot.club.kind==='課後班'?'_鐘點費印領清冊':'_單一鐘點費憑證');
+export function downloadVoucher(snapshot,demo,status='FINAL'){downloadBlob(formWorkbook(clubForms(snapshot,{demo,status})),voucherName(snapshot,demo)+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}
+export function previewVoucher(snapshot,demo,status='FINAL'){return openFormPreview(clubForms(snapshot,{demo,status}),voucherName(snapshot,demo));}
 
 const headings=labels=>'<thead><tr>'+labels.map(label=>'<th>'+label+'</th>').join('')+'</tr></thead>';
 

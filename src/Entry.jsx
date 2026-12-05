@@ -1,6 +1,6 @@
 import {version as appVersion} from '../package.json';
 import React,{useEffect,useState} from 'react';
-import {ArrowUpRight} from 'lucide-react';
+import {ArrowUpRight,GraduationCap,BookOpen} from 'lucide-react';
 import {configured,googleEnabled,supabase,studentClasses} from './api.js';
 import {ROLE_NAMES} from './domain.js';
 import PublicCalendar from './PublicCalendar.jsx';
@@ -18,7 +18,7 @@ function savedCode(){
 export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,children}){
  const [remembered,setRemembered]=useState(savedCode);
  const known=card||remembered;
- const [identity,setIdentity]=useState(known?'student':'teacher');
+ const [identity,setIdentity]=useState(known?'student':null);
  const [classes,setClasses]=useState(null);
  useEffect(()=>{
   if(identity!=='student'||!configured)return;
@@ -42,9 +42,10 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
   </section>
   <section className="login-panel" id="account-login">
    <h2>登入隘門國小課後活動</h2>
+   <p className="entry-hint">選擇身分，進入你的工作空間。</p>
    <div className="entry-roles" role="group" aria-label="登入身分">
-    <button type="button" className={'btn '+(identity==='teacher'?'primary':'')} aria-pressed={identity==='teacher'} onClick={()=>setIdentity('teacher')}>我是老師</button>
-    <button type="button" className={'btn '+(identity==='student'?'primary':'')} aria-pressed={identity==='student'} onClick={()=>setIdentity('student')}>我是學生</button>
+    <button type="button" className={'entry-role '+(identity==='student'?'active':'')} aria-label="我是學生" aria-pressed={identity==='student'} onClick={()=>setIdentity('student')}><GraduationCap size={25}/><strong>我是學生</strong><small>報名、課表</small></button>
+    <button type="button" className={'entry-role '+(identity==='teacher'?'active':'')} aria-label="我是老師" aria-pressed={identity==='teacher'} onClick={()=>setIdentity('teacher')}><BookOpen size={25}/><strong>我是老師</strong><small>教學、行政</small></button>
    </div>
    {identity==='teacher'?<>
     <form onSubmit={e=>submit(onTeacher,e)}>
@@ -58,7 +59,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
      <button className="btn small" onClick={()=>showSetup('reset')}>Email 忘記密碼</button>
     </div>}
     {googleEnabled&&configured&&<button className="btn full" onClick={()=>supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}})}>使用 Google 帳號登入</button>}
-   </>:<>
+   </>:identity==='student'?<>
     {classes?.error&&<p role="status">暫時無法載入班級，請重新整理頁面。</p>}
     {classes?.value?.length===0&&<p role="status">目前學期尚未有可登入的學生名冊。</p>}
     <p className="note">選擇班級與座號，再輸入你的 OpenID 數字及姓名末字。第一次登入需使用學校配發的登入碼。</p>
@@ -77,7 +78,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
      {remembered&&!card&&<button type="button" className="btn small" onClick={()=>{rememberStudentCode('');setRemembered('');}}>忘記這部裝置的登入碼</button>}
      <button className="btn primary full" disabled={!classes?.value?.length||busy}>{busy?'登入中…':'學生登入'}<ArrowUpRight size={18}/></button>
     </form>
-   </>}
+   </>:null}
    {children}
    <details className="install-help">
     <summary>角色體驗（假資料）</summary>
