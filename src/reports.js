@@ -1,6 +1,6 @@
 import {escapeHtml as e,money,timeText,dateKey,csvString,weekDays} from './domain.js';
 import {buildPayrollWorkbook,payrollDetails} from './payroll.js';
-import {clubForms,openFormPreview,formWorkbook,downloadBlob} from './voucher.mjs';
+import {clubForms,openFormPreview,formWorkbook,downloadBlob,FONT_URL} from './voucher.mjs';
 
 function downloadFile(name,contents,type) {
  const url=URL.createObjectURL(new Blob([contents],{type}));
@@ -84,7 +84,7 @@ export function reportHtml(snapshot,kind,id='預覽',demo=false){
  const width=landscape?277:190,maxHeight=landscape?188:275;
  return `<!doctype html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${title} ${e(id)}</title>
  <style>
- *{box-sizing:border-box}body{font-family:"全字庫正楷體","TW-Kai","標楷體",serif;margin:0;color:#111;font-size:10px}
+ @font-face{font-family:AimenKai;src:url("${FONT_URL}") format("truetype");font-display:swap} *{box-sizing:border-box}body{font-family:AimenKai,"教育部標準楷書","TW-MOE-Std-Kai","標楷體",serif;margin:0;color:#111;font-size:10px}
  .paper{width:${width}mm;margin:0 auto;display:flow-root}
  h1{text-align:center;font-size:17px;margin:0 0 8px}p{margin:0 0 6px;overflow-wrap:anywhere}
  table{border-collapse:collapse;width:100%;table-layout:fixed;margin:6px 0}
@@ -103,7 +103,7 @@ export function reportHtml(snapshot,kind,id='預覽',demo=false){
  @media print{.toolbar{display:none}.page-frame{position:relative;height:${maxHeight}mm;overflow:hidden}.paper{position:absolute;left:50%;margin:0;transform-origin:top center;transform:translateX(-50%) scale(var(--print-scale,1))}}
  </style></head><body><div class="toolbar"><button onclick="window.print()">列印／另存 PDF</button></div>
  <div class="page-frame"><main class="paper">${demo?'<p class="demo">試用資料'+(['sign','payroll'].includes(kind)?'・不得作為正式核銷憑據':'')+'</p>':''}
- ${render(snapshot)}<footer>版本 2 · ${e(id)}</footer></main></div>
+ ${render(snapshot)}<footer>版本 2 · ${e(id)}　｜　字型來源：中華民國教育部標準楷書 5.1（CC BY-ND）</footer></main></div>
  <script>
  const paper=document.querySelector('.paper');
  function fitPage(){

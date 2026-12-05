@@ -15,3 +15,5 @@ test('大量鐘點日期分頁不重複核銷金額，且每頁列高預留 A4 �
  const amounts=fs.flatMap(f=>f.rows).filter(r=>r.cells[0]?.v==='教師').map(r=>r.cells[4]?.v).filter(x=>typeof x==='number');
  assert.equal(amounts.length,20);assert.equal(amounts.reduce((a,b)=>a+b,0),240000);
 });
+
+test('使用教育部原始 TTF 與正確來源標示',()=>{const forms=clubForms(snapshot);const html=reportDocument(forms);assert.match(html,/edukai-5\.1_20251208\.ttf/);assert.match(html,/format\('truetype'\)/);assert.match(html,/中華民國教育部標準楷書 5\.1/);assert.match(new TextDecoder().decode(formWorkbook(forms)),/TW-MOE-Std-Kai/);assert.match(new TextDecoder().decode(formWorkbook(forms)),/中華民國教育部標準楷書/);});
