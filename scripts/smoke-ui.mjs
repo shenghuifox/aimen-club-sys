@@ -61,6 +61,22 @@ try{
   }
   await page.getByText('角色體驗（假資料）',{exact:true}).click();
   await page.getByRole('button',is(role)).click();
+  assert.equal(await page.locator('.module-grid,.touch-actions').count(),0);
+  if(role==='行政管理 admin'){
+   assert.equal(await page.locator('button.stat').count(),4);
+   await page.locator('button.stat').last().click();
+   await page.getByRole('heading',{level:1,name:'請假與覆核'}).waitFor();
+   await visit(page,'入口首頁');
+   await page.getByRole('button',is('查看異動通知')).click();
+   await page.waitForFunction(()=>document.activeElement?.id==='updates');
+   const popup=page.waitForEvent('popup');
+   await page.locator('.desktop-week').getByRole('button',is('列印週課表')).click();
+   const report=await popup;
+   await report.locator('.paper').waitFor();
+   assert.ok(await report.locator('.paper').evaluate(el=>Number(el.style.getPropertyValue('--print-scale'))>0));
+   assert.equal(await report.locator('script,[onclick]').count(),0);
+   await report.close();
+  }
   const nav=page.locator('.sidebar nav');
   assert.deepEqual((await nav.getByRole('button').allTextContents()).sort(),[...expected].sort(),role);
   for(const label of expected)await visit(page,label);
