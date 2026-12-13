@@ -11,11 +11,11 @@ export function LessonCards({sessions,empty='今天沒有課程。',onOpen,actio
  </button>):<p className="touch-empty">{empty}</p>}</div>;
 }
 
-export function Agenda({sessions,week,setWeek,onOpen,onPrint}){
+export function Agenda({sessions,week,setWeek,onOpen,onPrint,printLabel='列印個人週課表'}){
  const days=weekDays(week),today=dateKey();
  return <div className="touch-agenda"><div className="touch-week-tools">
   <button className="btn" onClick={()=>setWeek(addDays(week,-7))}>上一週</button><strong>{days[0].slice(5)} – {days[6].slice(5)}</strong><button className="btn" onClick={()=>setWeek(addDays(week,7))}>下一週</button>
- </div><div className="touch-week-tools"><button className="btn" onClick={()=>setWeek(today)}>回本週</button>{onPrint&&<button className="btn print-control" onClick={onPrint}>列印個人週課表</button>}</div>
+ </div><div className="touch-week-tools"><button className="btn" onClick={()=>setWeek(today)}>回本週</button>{onPrint&&<button className="btn print-control" onClick={onPrint}>{printLabel}</button>}</div>
  {days.map((day,i)=><section className={'agenda-day '+(day===today?'today':'')} key={day}><h3>週{'一二三四五六日'[i]} · {day.slice(5)} {day===today?'（今天）':''}</h3><LessonCards sessions={sessions.filter(s=>dateKey(new Date(s.starts_at))===day)} onOpen={onOpen} empty="沒有安排課程。"/></section>)}</div>;
 }
 
