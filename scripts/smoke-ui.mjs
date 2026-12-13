@@ -155,6 +155,11 @@ try{
    await page.getByRole('button',is('列印個人週課表')).waitFor();
   }
   assert.deepEqual(errors,[],role);
+  await visit(page,'入口首頁');
+  if(await page.locator('.focus-workspace').count())await page.getByRole('button',is('展開選單')).click();
+  await page.locator('.sidebar').getByRole('button',is('登出')).click();
+  await page.getByRole('heading',is('社團行事曆')).waitFor();
+  assert.equal(await page.locator('.app-shell').count(),0);
   console.log('PASS',role,expected.length+' modules',url);
   await context.close();
  }
