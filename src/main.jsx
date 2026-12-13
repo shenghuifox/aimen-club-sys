@@ -6,7 +6,7 @@ import RosterSort from './RosterSort.jsx';
 import {accountOrder,studentOrder} from './roster-sort.js';
 import {readAuthCallback,parseSetupLink} from './auth-callback.js';
 import {createRoot} from 'react-dom/client';
-import {LayoutDashboard,CalendarDays,BookOpen,Users,ClipboardCheck,FileCheck2,ArrowLeftRight,Wallet,ShieldCheck,Settings,Menu,LogOut,ArrowUpRight,Plus,Search,Download,Bell,Check,Clock,Leaf,X,GraduationCap,RefreshCw,BookOpenText,Printer} from 'lucide-react';
+import {LayoutDashboard,CalendarDays,BookOpen,Users,ClipboardCheck,FileCheck2,ArrowLeftRight,Wallet,ShieldCheck,Settings,Menu,LogOut,Plus,Search,Download,Check,Clock,Leaf,X,GraduationCap,RefreshCw,BookOpenText,Printer} from 'lucide-react';
 import {ROLE_NAMES,STATUS_NAMES,FEE_NAMES,SCHEDULE_NAMES,has,dateKey,addDays,weekDays,timeText,stamp,money,enrolledOn,rosterClubMemberships,settlementPreview} from './domain.js';
 import {isInitialPassword,isSchoolAccount,validSchoolPassword} from '../supabase/functions/club-account-admin/school-auth.js';
 import {configured,authProjectUrl,supabase,loadDemo,resetDemo,getLoginSnapshot,getSnapshot,runAction,login,schoolPasswordRequired,callAccountService,loginStudent} from './api.js';
@@ -71,9 +71,14 @@ if(authCallback?.proof||authCallback?.invalid){
 }
 const staffRoles=Object.entries(ROLE_NAMES).filter(([role])=>['admin','clubtr','hrtr'].includes(role));
 function App(){
- const actionLock=useRef(false);
- const [card,setCard]=useState(studentCard);
- const [setup,setSetup]=useState(authCallback?'verify':'');
+ const [sessionKey,reset]=React.useReducer(n=>n+1,0);
+ return <Workspace key={sessionKey} reset={reset} initial={sessionKey===0}/>;
+}
+
+function Workspace({reset,initial}){
+ const actionLock=useRef(false),writeRevision=useRef(0);
+ const [card,setCard]=useState(initial?studentCard:null);
+ const [setup,setSetup]=useState(initial&&authCallback?'verify':'');
  const [setupProof,setSetupProof]=useState(authCallback?.proof||null);
  const [setupUser,setSetupUser]=useState(null),[teacherCode,setTeacherCode]=useState('');
  const [setupMessage,setSetupMessage]=useState(authCallback?.invalid?'連結已失效，請貼上尚未使用的邀請連結或申請重設密碼。':'');
@@ -81,10 +86,22 @@ function App(){
  const [accountImport,setAccountImport]=useState(false),[issued,setIssued]=useState(null);
  const [mode,setMode]=useState(null),[data,setData]=useState(null),[user,setUser]=useState(null),[page,setPage]=useState('home'),[term,setTerm]=useState(''),[menu,setMenu]=useState(false),[modal,setModal]=useState(null),[lessonDetails,setLessonDetails]=useState(null),[lessonForm,setLessonForm]=useState(null),[busy,setBusy]=useState(false),[toast,setToast]=useState(null),[week,setWeek]=useState(dateKey()),[search,setSearch]=useState(''),[billClub,setBillClub]=useState(''),[billStart,setBillStart]=useState(addDays(weekDays(dateKey())[0],-7)),[billEnd,setBillEnd]=useState(addDays(weekDays(dateKey())[0],-1)),[preview,setPreview]=useState(null),[chosenSession,setChosenSession]=useState(''),[marks,setMarks]=useState({}),[summary,setSummary]=useState('');
  const [rosterSort,setRosterSort]=useState('class'),[rosterGroup,setRosterGroup]=useState(''),[accountDescending,setAccountDescending]=useState(false);
+ useEffect(()=>{
+  if(!menu)return;
+  function escape(event){
+   if(event.key==='Escape'){
+    setMenu(false);
+    document.querySelector('.mobile-menu')?.focus();
+   }
+  }
+  document.addEventListener('keydown',escape);
+  return ()=>document.removeEventListener('keydown',escape);
+ },[menu]);
+ const sessionDates=React.useMemo(()=>new Map(data?.sessions?.map(s=>[s.id,dateKey(new Date(s.starts_at))])),[data?.sessions]);
  const notice=(message,error=false)=>{setToast({message,error});};
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),6500);return()=>clearTimeout(t);},[toast]);
  useEffect(()=>{
-  if(!supabase||setup||card)return;
+  if(!initial||!supabase||setup||card)return;
   let active=true;
   supabase.auth.getSession().then(async({data:{session}})=>{
    if(!active||!session)return;
@@ -95,7 +112,7 @@ function App(){
   return ()=>{active=false;};
  },[setup,card]);
  useEffect(()=>{
-  if(!configured||!authCallback?.accessToken)return;
+  if(!initial||!configured||!authCallback?.accessToken)return;
   let active=true;
   supabase.auth.getSession().then(({data:{session}})=>{
    if(!active)return;
@@ -110,23 +127,34 @@ function App(){
  },[]);
  useEffect(()=>{
   if(mode!=='live'||!user) return;
-  let current=true;
+  let current=true,refreshing=false;
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+   if(current&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){
+    current=false;
+    reset();
+   }
+  });
   const refresh=async()=>{
-   if(document.hidden) return;
+   if(document.hidden||refreshing||actionLock.current)return;
+   refreshing=true;
+   const revision=writeRevision.current;
    try {
     const next=await getSnapshot();
-    if(current){setData(next);setUser(next.users.find(u=>u.id===user.id)||user);}
+    if(!current||revision!==writeRevision.current)return;
+    const account=next.users.find(u=>u.id===user.id&&u.active!==false);
+    if(!account){await logout();return;}
+    setData(next);setUser(account);
+    setPage(page=>canUseModule(account,page)?page:'home');
    }catch(error){
     if(current&&['P0001','42501','PGRST301'].includes(error.code)){
      await logout();
-     notice('帳號已停權、失效或尚未授權，請聯絡學校。',true);
     }
-   }
+   }finally{refreshing=false;}
   };
   document.addEventListener('visibilitychange',refresh);
-  return ()=>{current=false;document.removeEventListener('visibilitychange',refresh);};
+  return ()=>{current=false;subscription.unsubscribe();document.removeEventListener('visibilitychange',refresh);};
  },[mode,user?.id]);
- const enter=(d,m,id)=>{const u=d.users.find(x=>x.id===id);if(!u)throw Error('帳號尚未獲授權，請聯絡學校管理者。');setData(d);setUser(u);setMode(m);setTerm(d.terms.find(t=>t.status==='active')?.id||d.terms[0]?.id||'');setBillClub(d.clubs[0]?.id||'');};
+ const enter=(d,m,id)=>{const u=d.users.find(x=>x.id===id);if(!u||u.active===false)throw Error('帳號尚未獲授權，請聯絡學校管理者。');setData(d);setUser(u);setMode(m);setTerm(d.terms.find(t=>t.status==='active')?.id||d.terms[0]?.id||'');setBillClub(d.clubs[0]?.id||'');};
  async function enterSignedIn(id,isCurrent=()=>true,identity){
 
   if(await schoolPasswordRequired()){
@@ -161,7 +189,7 @@ function App(){
  }
  const action=async(a,p)=>{
   if(busy||actionLock.current)return null;
-  actionLock.current=true;setBusy(true);
+  writeRevision.current++;actionLock.current=true;setBusy(true);
   try {
    const response=await runAction(mode,data,user,a,p);
    const {result}=response;
@@ -172,7 +200,9 @@ function App(){
     snapshot=await getSnapshot();
    }
    setData(snapshot);
-   setUser(snapshot.users.find(u=>u.id===user.id)||user);
+   const account=snapshot.users.find(u=>u.id===user.id&&u.active!==false);
+   if(!account){await logout();return null;}
+   setUser(account);
    setModal(null);
    if(a==='copy_term') {
     const created=result?.id||snapshot.terms.find(t=>t.name===p.name.trim())?.id;
@@ -215,7 +245,10 @@ function App(){
   setPage(p);setMenu(false);setSearch('');setRosterGroup('');setPreview(null);
   window.scrollTo(0,0);
  };
- const logout=async()=>{setAccountImport(false);setIssued(null);setLessonDetails(null);setMode(null);setUser(null);setData(null);setPage('home');if(mode==='live')await supabase.auth.signOut({scope:'local'});};
+ const logout=async()=>{
+  reset();
+  if(mode==='live')await supabase.auth.signOut({scope:'local'});
+ };
  async function verifySetup(event){
   event.preventDefault();
   const proof=setupProof||parseSetupLink(String(new FormData(event.currentTarget).get('link')||''),authProjectUrl,siteUrl);
@@ -249,6 +282,7 @@ function App(){
     if(error)throw Error('無法儲存密碼，請重新驗證或聯絡學校。');
    }
    setSetupUser(null);setSetup('');
+   if(!initial&&setup!=='school-password')await enterSignedIn(session.user.id);
   }catch(error){setSetupMessage(error.message);}
   finally{setBusy(false);}
  }
@@ -310,11 +344,12 @@ function App(){
  const title=modules.find(([id])=>id===page)?.[1]||'入口首頁';
  const clubName=id=>clubById.get(id)?.name||'社團',userName=id=>userById.get(id)?.name||'未指派',studentName=id=>studentById.get(id)?.name||'學生';
  const mySessions=sessions.filter(s=>admin||s.teacher_id===user.id),days=weekDays(week);
- const sessionDates=new Map(sessions.map(s=>[s.id,dateKey(new Date(s.starts_at))]));
  const weekSessions=sessions.filter(s=>days.includes(sessionDates.get(s.id))&&s.status!=='cancelled');
  const leaves=data.leaves.filter(l=>visibleStudentIds.has(l.student_id)&&sessionById.has(l.session_id));
  const changes=data.changes.filter(c=>clubById.has(c.club_id));
- const weekChanges=changes.filter(c=>(admin||!has(user,'stu')||data.enrollments.some(e=>e.club_id===c.club_id&&students.some(s=>s.id===e.student_id&&s.user_id===user.id)&&e.status==='enrolled'))&&!changes.some(n=>n.supersedes_id===c.id&&n.status==='approved')&&c.status==='approved'&&!['add_student','remove_student'].includes(c.kind)&&(c.original_dates?.some(d=>days.includes(dateKey(new Date(d))))||(c.starts_at&&days.includes(dateKey(new Date(c.starts_at))))));
+ const showUpdates=page==='home'&&!focused;
+ const replaced=new Set(showUpdates?changes.filter(c=>c.status==='approved').map(c=>c.supersedes_id).filter(Boolean):[]);
+ const weekChanges=!showUpdates?[]:changes.filter(c=>(admin||!has(user,'stu')||data.enrollments.some(e=>e.club_id===c.club_id&&students.some(s=>s.id===e.student_id&&s.user_id===user.id)&&e.status==='enrolled'))&&!replaced.has(c.id)&&c.status==='approved'&&!['add_student','remove_student'].includes(c.kind)&&(c.original_dates?.some(d=>days.includes(dateKey(new Date(d))))||(c.starts_at&&days.includes(dateKey(new Date(c.starts_at))))));
  const todaySessions=page==='home'&&teacher&&!admin?mySessions.filter(s=>s.status!=='cancelled'&&sessionDates.get(s.id)===dateKey()).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)):[];
  const ownStudent=students.find(s=>s.user_id===user.id);
  const ownEntries=data.enrollments.filter(e=>e.student_id===ownStudent?.id);
@@ -341,7 +376,12 @@ function App(){
  const instructors=data.users.filter(u=>u.active!==false&&u.roles.some(r=>['clubtr','hrtr','admin'].includes(r)));
  const studentOpts=opt(visibleStudents.map(s=>({...s,name:s.class_name+' '+s.name}))),clubOpts=opt(clubs),teacherOpts=opt(instructors.filter(u=>!isExternal(u.id)));
  const canSchedule=admin&&activeTerm?.status==='active'&&clubs.length>0;
- const selectSession=id=>{setChosenSession(id);const s=mySessions.find(s=>s.id===id);setSummary(s?.summary||'');const m={};data.enrollments.filter(e=>e.club_id===s?.club_id&&enrolledOn(e,dateKey(new Date(s.starts_at)))).forEach(e=>{m[e.student_id]=data.attendance.find(a=>a.session_id===id&&a.student_id===e.student_id)?.status||'';});setMarks(m);};
+ const selectSession=id=>{
+  const session=mySessions.find(s=>s.id===id);
+  setChosenSession(id);setSummary(session?.summary||'');
+  const attendance=new Map(data.attendance.filter(a=>a.session_id===id).map(a=>[a.student_id,a.status]));
+  setMarks(Object.fromEntries(data.enrollments.filter(e=>session&&e.club_id===session.club_id&&enrolledOn(e,sessionDates.get(id))).map(e=>[e.student_id,attendance.get(e.student_id)||''])));
+ };
  const approvedLeaves=new Set(leaves.filter(l=>l.session_id===currentSession?.id&&l.status==='approved').map(l=>l.student_id));
  const progress=attendanceProgress(roster,marks,approvedLeaves);
  const lessonDate=currentSession?dateKey(new Date(currentSession.starts_at)):'';
@@ -527,17 +567,22 @@ function App(){
   }
   addChange(lesson);
  }
- const ownLessons=ownAgenda(sessions,ownEntries,ownStudent?.id);
- const showCalendar=['home','calendar'].includes(page)&&!studentOnly;
- const weekCalendar=showCalendar&&<><div className="desktop-week"><WeekCalendar sessions={sessions.map(calendarRow)} week={week} setWeek={setWeek} onEvent={row=>setLessonDetails(row.id)} onPrint={printCalendar}/></div>{focused&&<section className="panel mobile-agenda"><h2>本週社團</h2><Agenda sessions={sessions.filter(s=>s.status!=='cancelled').map(calendarRow)} week={week} setWeek={setWeek} onOpen={row=>setLessonDetails(row.id)} onPrint={null}/></section>}</>;
- const unfinished=mySessions.filter(s=>s.status!=='cancelled'&&!s.attendance_confirmed_at&&attendanceWeekStart<=sessionDates.get(s.id)&&sessionDates.get(s.id)<dateKey()).map(calendarRow);
+ const ownLessons=studentOnly&&['home','roster'].includes(page)?ownAgenda(sessions,ownEntries,ownStudent?.id):[];
+ const showCalendar=showUpdates||page==='calendar';
+ const weekStart=Date.parse(days[0]+'T00:00:00+08:00'),weekEnd=Date.parse(addDays(days[6],1)+'T00:00:00+08:00');
+ const weekRows=showCalendar?sessions.filter(s=>s.status!=='cancelled'&&Date.parse(s.starts_at)<weekEnd&&Date.parse(s.ends_at)>weekStart).map(calendarRow):[];
+ const weekCalendar=showCalendar&&<><div className="desktop-week"><WeekCalendar sessions={weekRows} week={week} setWeek={setWeek} onEvent={row=>setLessonDetails(row.id)} onPrint={printCalendar}/></div>{focused&&<section className="panel mobile-agenda"><h2>本週社團</h2><Agenda sessions={weekRows} week={week} setWeek={setWeek} onOpen={row=>setLessonDetails(row.id)} onPrint={null}/></section>}</>;
+ const unfinished=page!=='home'||focus!=='instructor'?[]:mySessions.filter(s=>s.status!=='cancelled'&&!s.attendance_confirmed_at&&attendanceWeekStart<=sessionDates.get(s.id)&&sessionDates.get(s.id)<dateKey()).map(calendarRow);
  const bottomIds=focus==='student'?['home','clubs','roster']:['home','attendance','calendar','changes'];
  const bottomLabels={home:'首頁',clubs:'報名',roster:'課表',attendance:'點名',calendar:'課表',changes:'異動'};
 
- return <div className={"app-shell "+(focused?"focus-workspace":"office-workspace")}><aside className={'sidebar '+(menu?'open':'')}><a className="brand" href="#" onClick={e=>{e.preventDefault();jump('home');}}><img className="brand-icon" src={LOGO} alt=""/><div>隘門國小<small>課後活動管理系統</small></div></a><div className="sidebar-label">我的工作空間</div><nav>{modules.map(([id,label,Icon])=><button className={page===id?'active':''} aria-current={page===id?'page':undefined} key={id} onClick={()=>jump(id)}><Icon size={19}/><span>{label}</span>{id==='leave'&&leaves.some(l=>l.status==='pending')&&<i className="nav-dot"/>}</button>)}</nav><div className="sidebar-footer"><span className="avatar">{user.name[0]}</span><div><strong>{user.name}</strong><small>{user.roles.map(r=>ROLE_NAMES[r]).join('・')}</small></div><button className="icon-btn" aria-label="登出" onClick={logout}><LogOut size={17}/></button></div></aside>{menu&&<div className="scrim" onClick={()=>setMenu(false)}/>}<div className="workspace"><header className="topbar"><div><button className="icon-btn mobile-menu" aria-label={menu?'關閉選單':'展開選單'} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Menu/></button><span className="breadcrumb">課後活動入口網 <span>/</span> <strong>{title}</strong></span></div><div className="topbar-right"><select aria-label="切換學期" value={term} onChange={e=>{setTerm(e.target.value);setRosterGroup('');setPreview(null);setChosenSession('');}}>{data.terms.map(t=><option key={t.id} value={t.id}>{t.name} 學期{t.status==='archived'?'（封存）':''}</option>)}</select><button className="icon-btn" aria-label="異動通知" onClick={()=>jump('home')}><Bell size={19}/></button><span className="avatar small">{user.name[0]}</span></div></header>{mode==='demo'&&<div className="demo-banner"><span><strong>試用模式</strong> 使用假資料，操作僅儲存在此瀏覽器。請勿輸入真實個資。</span><button onClick={()=>{if(confirm('重設此瀏覽器的試用資料？')){const d=resetDemo();enter(d,'demo',user.id);setPreview(null);}}}><RefreshCw size={13}/>重設試用</button></div>}<main>{!focused&&<p className="notice office-screen-note" style={{display:"none"}}>行政與名冊作業建議使用電腦或橫向平板；仍可於此裝置查閱。</p>}<div className="page-heading"><div><span className="eyebrow">{'隘門國小課後活動'}</span><h1>{page==='home'?'課後活動首頁':title}</h1><p>{page==='home'&&user.name}</p></div><div className="heading-date"><CalendarDays size={18}/>{dateKey().replaceAll('-',' / ')}</div></div>
+ return <div className={"app-shell "+(focused?"focus-workspace":"office-workspace")}><aside className={'sidebar '+(menu?'open':'')}><a className="brand" href="#" onClick={e=>{e.preventDefault();jump('home');}}><img className="brand-icon" src={LOGO} alt=""/><div>隘門國小<small>課後活動管理系統</small></div></a><nav aria-label="系統功能">{modules.map(([id,label,Icon])=><button className={page===id?'active':''} aria-current={page===id?'page':undefined} key={id} onClick={()=>jump(id)}><Icon size={19}/><span>{label}</span>{id==='leave'&&leaves.some(l=>l.status==='pending')&&<i className="nav-dot"/>}</button>)}</nav><div className="sidebar-footer"><span className="avatar">{user.name[0]}</span><div><strong>{user.name}</strong><small>{user.roles.map(r=>ROLE_NAMES[r]).join('・')}</small></div><button className="icon-btn" aria-label="登出" onClick={logout}><LogOut size={17}/></button></div></aside>{menu&&<div className="scrim" onClick={()=>setMenu(false)}/>}<div className="workspace"><header className="topbar"><div><button className="icon-btn mobile-menu" aria-label={menu?'關閉選單':'展開選單'} aria-expanded={menu} onClick={()=>setMenu(!menu)}><Menu/></button><span className="workspace-name">隘門國小課後活動</span></div><div className="topbar-right"><select aria-label="切換學期" value={term} onChange={e=>{setTerm(e.target.value);setRosterGroup('');setPreview(null);setChosenSession('');}}>{data.terms.map(t=><option key={t.id} value={t.id}>{t.name} 學期{t.status==='archived'?'（封存）':''}</option>)}</select>{!focused&&<button className="btn small updates-link" onClick={()=>{jump('home');requestAnimationFrame(()=>document.getElementById('updates')?.focus());}}>異動通知</button>}</div></header>{mode==='demo'&&<div className="demo-banner"><span><strong>試用模式</strong> 使用假資料，操作僅儲存在此瀏覽器。請勿輸入真實個資。</span><button onClick={()=>{if(confirm('重設此瀏覽器的試用資料？')){const d=resetDemo();enter(d,'demo',user.id);setPreview(null);}}}><RefreshCw size={13}/>重設試用</button></div>}<main><div className="page-heading"><div><h1>{page==='home'?'課後活動首頁':title}</h1>{page==='home'&&<p>{user.name}，您好</p>}</div><div className="heading-date"><CalendarDays size={18}/>{dateKey().replaceAll('-',' / ')}</div></div>
  {page==='manual'&&<UserManual roles={user.roles} canView={canView} jump={jump}/>}
- {page==='home'&&focused&&<TouchHome role={focus} name={user.name} sessions={(studentOnly?ownLessons.filter(s=>dateKey(new Date(s.starts_at))===dateKey()):todaySessions).map(calendarRow)} jump={jump} selectSession={selectSession} onOpen={row=>setLessonDetails(row.id)} entries={ownEntries} unfinished={unfinished} clubName={clubName}/>}
-  {page==='home'&&!focused&&<><div className="role-actions">{(admin?[['students','管理學生名冊'],['billing','鐘點費核銷'],['settings','建立或複製學期']]:[['attendance','簽到與點名'],['roster','查詢學生課表']]).map(([id,label],i)=><button key={id} className={'btn '+(i===0?'primary':'')} onClick={()=>jump(id)}>{label}</button>)}</div><section className="module-section"><div className="section-heading"><h2>可用功能</h2></div><div className="module-grid">{modules.filter(([id])=>id!=='home').map(([id,label,Icon])=><button key={id} onClick={()=>jump(id)}><Icon size={24}/><strong>{label}</strong><ArrowUpRight size={18}/></button>)}</div></section>{teacher&&!admin&&<section className="panel"><h2>今日授課與點名</h2>{todaySessions.length?todaySessions.map(s=><button key={s.id} className="btn" onClick={()=>{jump('attendance');selectSession(s.id);}}>{timeText(s.starts_at)} {clubName(s.club_id)} · {s.status==='completed'?'已完成點名':s.signed_at?'待點名':'待簽到'}</button>):<p>今日沒有安排授課。</p>}</section>}<section className="stats">{[[BookOpen,'本學期課程',clubs.length,'門'],[CalendarDays,'本週上課',weekSessions.length,'次'],[Users,admin?'學生名冊':'可查詢學生',visibleStudents.length,'位'],[Clock,'請假待確認',leaves.filter(l=>l.status==='pending').length,'筆']].map(([Icon,label,n,unit])=><div className="stat" key={label}><span className="stat-icon"><Icon size={22}/></span><div><small>{label}</small><strong>{n}<em>{unit}</em></strong></div></div>)}</section><div className="home-grid">{weekCalendar}<aside className="right-stack"><section className="panel updates"><div className="panel-head"><h2>異動通知</h2><span className="badge">本週</span></div>{weekChanges.length?weekChanges.map(c=><article key={c.id}><span className="update-dot"/><div><strong>{clubName(c.club_id)}{SCHEDULE_NAMES[c.kind]?' · '+SCHEDULE_NAMES[c.kind]:''}</strong><p>{c.reason}</p><small>{stamp(c.created_at)} 更新</small></div></article>):<div className="calm"><Check size={24}/><strong>本週尚無課程異動</strong><p>有新的調課或代課消息，<br/>會在這裡提醒你。</p></div>}<p className="footnote">目前為站內通知；Email／推播尚未啟用。</p></section></aside></div></>}
+ {page==='home'&&focused&&<TouchHome role={focus} sessions={(studentOnly?ownLessons.filter(s=>dateKey(new Date(s.starts_at))===dateKey()):todaySessions).map(calendarRow)} jump={jump} selectSession={selectSession} onOpen={row=>setLessonDetails(row.id)} entries={ownEntries} unfinished={unfinished} clubName={clubName}/>}
+  {page==='home'&&!focused&&<><div className="role-actions">{(admin?[['students','管理學生名冊'],['billing','鐘點費核銷'],['settings','建立或複製學期']]:[['attendance','簽到與點名'],['roster','查詢學生課表']]).map(([id,label],i)=><button key={id} className={'btn '+(i===0?'primary':'')} onClick={()=>jump(id)}>{label}</button>)}</div>{teacher&&!admin&&<section className="panel"><h2>今日授課與點名</h2>{todaySessions.length?todaySessions.map(s=><button key={s.id} className="btn" onClick={()=>{jump('attendance');selectSession(s.id);}}>{timeText(s.starts_at)} {clubName(s.club_id)} · {s.status==='completed'?'已完成點名':s.signed_at?'待點名':'待簽到'}</button>):<p>今日沒有安排授課。</p>}</section>}<section className="stats" aria-label="學期與課務摘要">
+   {[[BookOpen,'本學期課程',clubs.length,'門','clubs'],[CalendarDays,'所選週課程',weekSessions.length,'次','calendar'],[Users,admin?'學生名冊':'可查詢學生',visibleStudents.length,'位','roster'],[Clock,'請假待確認',leaves.filter(l=>l.status==='pending').length,'筆','leave']].map(([Icon,label,n,unit,id])=>
+    <button type="button" className="stat" key={id} onClick={()=>jump(id)}><span className="stat-icon"><Icon size={22}/></span><span><small>{label}</small><strong>{n}<em>{unit}</em></strong></span></button>)}
+  </section><div className="home-grid">{weekCalendar}<aside className="right-stack"><section className="panel updates" id="updates" tabIndex={-1}><div className="panel-head"><h2>異動通知</h2><span className="badge">{days[0].slice(5)} 至 {days[6].slice(5)}</span></div>{weekChanges.length?weekChanges.map(c=><article key={c.id}><span className="update-dot"/><div><strong>{clubName(c.club_id)}{SCHEDULE_NAMES[c.kind]?' · '+SCHEDULE_NAMES[c.kind]:''}</strong><p>{c.reason}</p><small>{stamp(c.created_at)} 更新</small></div></article>):<div className="calm"><Check size={24}/><strong>這週尚無課程異動</strong><p>有新的調課或代課消息，<br/>會在這裡提醒你。</p></div>}</section></aside></div></>}
  {page==='calendar'&&<><div className="toolbar">{admin&&<><button className="btn" disabled={!clubs.length} onClick={()=>setRecurring(true)}><CalendarDays size={16}/>批次新增週期課程</button><button className="btn primary" onClick={addSession} disabled={!canSchedule}><Plus size={16}/>安排加課</button></>}</div>{weekCalendar}</>}
  {page==='clubs'&&<>{has(user,'stu')&&!students.some(s=>s.user_id===user.id)&&<p className="notice" role="status">你的帳號尚未綁定 {data.terms.find(t=>t.id===term)?.name} 學期學生名冊，目前無法報名。請聯絡行政管理者：在「學生管理」確認目前學期的名冊。</p>}<div className="toolbar"><div className="search"><Search size={17}/><input aria-label="搜尋社團" placeholder="搜尋社團名稱" value={search} onChange={e=>setSearch(e.target.value)}/></div>{admin&&<><button className="btn" disabled={!clubs.length} onClick={()=>setRecurring(true)}><CalendarDays size={17}/>批次新增週期課程</button><button className="btn primary" onClick={()=>addClub()}><Plus size={17}/>新增社團</button></>}</div>{admin?<section className="panel"><div className="table-wrap"><table aria-label="社團管理列表"><thead><tr>{['性質','工作計畫','社團名稱','授課教師','上課地點','社團名額','開放報名狀態','修改社團細項'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{clubs.filter(c=>c.name.includes(search)).map(c=>{const entry=ownEntries.find(e=>e.club_id===c.id&&['pending','waitlisted','enrolled'].includes(e.status)&&(!e.end_date||e.end_date>=dateKey()))||ownEntries.filter(e=>e.club_id===c.id).at(-1);return <tr key={c.id}><td>{c.kind}</td><td>{c.funding_source||'—'}</td><td><strong>{c.name}</strong></td><td>{userName(c.teacher_id)}</td><td>{c.location}</td><td>{c.capacity} 人</td><td><Badge value={c.status} label={c.status!=='published'?'未開放':dateKey()<c.registration_start?'尚未開始':dateKey()>c.registration_end?'報名已截止':'開放報名'}/><small>{c.registration_start} 至 {c.registration_end}</small><button className="btn small" disabled={busy} onClick={()=>action('publish_club',{club_id:c.id})}>{c.status==='published'?'停止開放':'開放報名'}</button>{entry&&<small>報名結果：{entry.status==='pending'?'已送出，等待審核':STATUS_NAMES[entry.status]}{entry.fee_status?' · '+FEE_NAMES[entry.fee_status]:''}</small>}</td><td><button className="btn small" disabled={busy} onClick={()=>addClub(c)}>修改社團</button>{has(user,'stu')&&<button className="btn primary" disabled={busy||c.status!=='published'||!ownStudent||dateKey()<c.registration_start||dateKey()>c.registration_end||(['pending','waitlisted','enrolled'].includes(entry?.status)&&!entry.end_date)} onClick={()=>{const s=students.find(s=>s.user_id===user.id);s?action('enroll',{club_id:c.id,student_id:s.id}):notice('尚未綁定學生名冊。',true);}}>申請報名</button>}</td></tr>;})}</tbody></table></div></section>:<div className="club-grid">{clubs.filter(c=>c.name.includes(search)).map(c=>{const entry=ownEntries.find(e=>e.club_id===c.id&&['pending','waitlisted','enrolled'].includes(e.status)&&(!e.end_date||e.end_date>=dateKey()))||ownEntries.filter(e=>e.club_id===c.id).at(-1);return <article className="panel club-card" key={c.id}><div className="club-art" style={{background:c.color||'#7bb8ac'}}><GraduationCap size={60}/><span>{c.kind}</span></div><div className="club-body"><div className="row-between"><h2>{c.name}</h2><Badge value={c.status}/></div><p>{c.description}</p><div className="club-meta"><span>{userName(c.teacher_id)}</span><span>{c.location}</span><span>名額 {c.capacity} 人</span></div><small className="muted">報名：{c.registration_start} 至 {c.registration_end}</small>{entry&&<p>報名結果：{entry.status==='pending'?'已送出，等待審核':STATUS_NAMES[entry.status]}{entry.fee_status?' · '+FEE_NAMES[entry.fee_status]:''}</p>}<div className="card-actions">{has(user,'stu')&&<button className="btn primary" disabled={busy||c.status!=='published'||!ownStudent||dateKey()<c.registration_start||dateKey()>c.registration_end||(['pending','waitlisted','enrolled'].includes(entry?.status)&&!entry.end_date)} onClick={()=>{const s=students.find(s=>s.user_id===user.id);s?action('enroll',{club_id:c.id,student_id:s.id}):notice('尚未綁定學生名冊。',true);}}>申請報名</button>}</div></div></article>;})}</div>}{!clubs.length&&<Empty>尚無社團，請先建立本學期課程。</Empty>}{admin&&activeTerm&&<EnrollmentManagement key={term} term={activeTerm} clubs={clubs} students={students} enrollments={data.enrollments} busy={busy} action={action} sortControl={rosterSortControl} sortStudents={sortStudents} printRoster={(club,people)=>printStudents(club.name,userName(club.teacher_id),people)}/>}</>}
  {page==='roster'&&studentOnly&&<section className="panel"><Agenda sessions={ownLessons.map(calendarRow)} week={week} setWeek={setWeek} onOpen={row=>setLessonDetails(row.id)} onPrint={printCalendar}/></section>}

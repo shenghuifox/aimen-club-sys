@@ -41,8 +41,8 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
    <PublicCalendar/><small>隘門國小課後活動 · {appVersion}</small>
   </section>
   <section className="login-panel" id="account-login">
-   <h2>登入隘門國小課後活動</h2>
-   <p className="entry-hint">選擇身分，進入你的工作空間。</p>
+   <h2>登入課後活動系統</h2>
+   <p className="entry-hint">請選擇登入身分。</p>
    <div className="entry-roles" role="group" aria-label="登入身分">
     <button type="button" className={'entry-role '+(identity==='student'?'active':'')} aria-label="我是學生" aria-pressed={identity==='student'} onClick={()=>setIdentity('student')}><GraduationCap size={25}/><strong>我是學生</strong><small>報名、課表</small></button>
     <button type="button" className={'entry-role '+(identity==='teacher'?'active':'')} aria-label="我是老師" aria-pressed={identity==='teacher'} onClick={()=>setIdentity('teacher')}><BookOpen size={25}/><strong>我是老師</strong><small>教學、行政</small></button>
@@ -51,7 +51,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
     <form onSubmit={e=>submit(onTeacher,e)}>
      <label>帳號<input name="username" required autoComplete="username" autoCapitalize="none" placeholder="請輸入學校帳號"/></label>
      <label>密碼<input name="password" type="password" required autoComplete="current-password" placeholder="請輸入密碼"/></label>
-     <details className="install-help"><summary>第一次登入或重設密碼？</summary><label>首次啟用碼<input name="teacher_code" autoComplete="off" autoCapitalize="none" placeholder="學校配發的專屬啟用碼"/></label></details>
+     <details className="install-help"><summary>第一次登入或重設密碼？</summary><label>首次啟用碼<input name="teacher_code" type="password" autoComplete="off" autoCapitalize="none" placeholder="學校配發的專屬啟用碼"/></label></details>
      <button className="btn primary full" disabled={!configured||busy}>{busy?'登入中…':'老師登入'}<ArrowUpRight size={18}/></button>
     </form>
     {configured&&<div className="form-actions">
@@ -72,7 +72,7 @@ export default function Entry({card,busy,onTeacher,onStudent,onDemo,showSetup,ch
      </select></label>
      <label>OpenID 帳號<input name="openid" inputMode="numeric" pattern="[0-9]+" maxLength={40} placeholder="請輸入open id數字" required autoComplete="off"/></label>
      <label>姓名最後一個字<input name="last_character" maxLength={2} required autoComplete="off" placeholder="請輸入姓名最後一個字"/></label>
-     {!known&&<label>學生登入碼<input name="code" autoComplete="off" autoCapitalize="none" required maxLength={48} placeholder="請輸入學校發給你的登入碼"/></label>}
+     {!known&&<label>學生登入碼<input name="code" type="password" autoComplete="off" autoCapitalize="none" required maxLength={48} placeholder="請輸入學校發給你的登入碼"/></label>}
      {!known&&<p className="note">第一次可直接輸入學校發的登入碼。勾選下方選項後，下次可直接從首頁登入。</p>}
      {!remembered&&<label><span><input name="remember" type="checkbox" style={{width:'auto'}}/> 在我的裝置記住登入碼（共用電腦請勿勾選）</span></label>}
      {remembered&&!card&&<button type="button" className="btn small" onClick={()=>{rememberStudentCode('');setRemembered('');}}>忘記這部裝置的登入碼</button>}

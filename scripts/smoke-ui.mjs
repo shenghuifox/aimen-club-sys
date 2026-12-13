@@ -63,6 +63,11 @@ try{
   await page.getByRole('button',is(role)).click();
   const nav=page.locator('.sidebar nav');
   assert.deepEqual((await nav.getByRole('button').allTextContents()).sort(),[...expected].sort(),role);
+  assert.equal(await page.locator('.module-grid,.touch-actions').count(),0);
+  if(await page.locator('.office-workspace').count()){
+   await page.getByRole('button',{name:/請假待確認/}).click();
+   await page.getByRole('heading',{name:'請假與覆核',level:1}).waitFor();
+  }
   for(const label of expected)await visit(page,label);
   await visit(page,'使用手冊');
   await page.getByRole('heading',is('聯絡教導處')).waitFor();
@@ -139,6 +144,11 @@ try{
    await page.getByRole('button',is('列印個人週課表')).waitFor();
   }
   assert.deepEqual(errors,[],role);
+  await visit(page,'入口首頁');
+  if(await page.locator('.focus-workspace').count())await page.getByRole('button',is('展開選單')).click();
+  await page.locator('.sidebar').getByRole('button',is('登出')).click();
+  await page.getByRole('heading',is('社團行事曆')).waitFor();
+  assert.equal(await page.locator('.app-shell').count(),0);
   console.log('PASS',role,expected.length+' modules',url);
   await context.close();
  }
