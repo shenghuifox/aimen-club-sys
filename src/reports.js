@@ -74,7 +74,15 @@ function calendarHtml({week,rows,title}){
  </div>`).join('')||'—'}</td>`).join('')}</tr></tbody></table>`;
 }
 
-export function reportHtml(snapshot,kind,id='預覽',demo=false){
+function bindPrint(win){
+ const paper=win.document.querySelector('.paper');
+ const fit=()=>paper.style.setProperty('--print-scale',Math.min(1,Number(paper.dataset.height)*96/25.4/Math.max(paper.scrollHeight+2,1)));
+ win.document.querySelector('.toolbar button').onclick=()=>win.print();
+ win.addEventListener('beforeprint',fit);
+ fit();
+}
+
+export function reportHtml(snapshot,kind,id='預覽',demo=false,standalone=true){
  const layouts={
   sign:['簽到表',signHtml],payroll:['鐘點費印領清冊',payrollHtml],
   roster:['學生名冊',rosterHtml],calendar:['週課表',calendarHtml],
@@ -101,24 +109,17 @@ export function reportHtml(snapshot,kind,id='預覽',demo=false){
  .cancelled strong{color:#9e1d1d}
  @page{size:A4 ${orientation};margin:10mm}
  @media print{.toolbar{display:none}.page-frame{position:relative;height:${maxHeight}mm;overflow:hidden}.paper{position:absolute;left:50%;margin:0;transform-origin:top center;transform:translateX(-50%) scale(var(--print-scale,1))}}
- </style></head><body><div class="toolbar"><button onclick="window.print()">列印／另存 PDF</button></div>
- <div class="page-frame"><main class="paper">${demo?'<p class="demo">試用資料'+(['sign','payroll'].includes(kind)?'・不得作為正式核銷憑據':'')+'</p>':''}
+ </style></head><body><div class="toolbar"><button>列印／另存 PDF</button></div>
+ <div class="page-frame"><main class="paper" data-height="${maxHeight}">${demo?'<p class="demo">試用資料'+(['sign','payroll'].includes(kind)?'・不得作為正式核銷憑據':'')+'</p>':''}
  ${render(snapshot)}<footer>版本 2 · ${e(id)}　｜　字型來源：中華民國教育部標準楷書 5.1（CC BY-ND）</footer></main></div>
- <script>
- const paper=document.querySelector('.paper');
- function fitPage(){
-  // Use the unscaled height so repeated print previews get the same scale.
-  paper.style.setProperty('--print-scale',Math.min(1,${maxHeight}*96/25.4/Math.max(paper.scrollHeight+2,1)));
- }
- addEventListener('beforeprint',fitPage);
- fitPage();
- </script></body></html>`;
+ ${standalone?'<script>('+bindPrint.toString()+')(window)</script>':''}</body></html>`;
 }
 
 export function printReport(snapshot,kind,id,demo){
  const win=window.open('','_blank');
  if(!win)throw Error('請允許開啟報表視窗。');
  win.opener=null;
- win.document.write(reportHtml(snapshot,kind,id,demo));
+ win.document.write(reportHtml(snapshot,kind,id,demo,false));
  win.document.close();
+ bindPrint(win);
 }
